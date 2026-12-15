@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BLUE LIFE 日報</title>
-<meta name="claude:search" content="BLUE LIFEの社内向け日報・週報ツール。今日のメモを書くか話すと、AIが気づき・実施内容・翌日の動きに振り分け、勤務時間はGoogleカレンダーのシフト予定から自動で入る。登録するとメンバーが同じページで読める。週報は今週の気づきと来週どう変えるかの2項目。白地に枠線のシンプルな画面で、日報と週報のタブ、日付の切り替え、過去の日報の一覧がある。">
+<meta name="claude:search" content="BLUE LIFEの社内向け日報・週報ツール。今日のメモを書くか話すと、AIが気づき・実施内容・翌日の動きに振り分け、勤務時間はGoogleカレンダーのシフト予定から自動で入る。登録するとメンバーが同じページで読める。週報は今週のことを話すとAIが今週の気づき・来週どう変えるか・今週の経験値（ひとこと）に書き分ける。白地に枠線のシンプルな画面で、日報と週報のタブ、日付の切り替え、過去の日報の一覧がある。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -37,7 +37,7 @@ button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid va
 .dt{margin-left:auto;display:flex;align-items:center;gap:4px}
 .dw{position:relative}
 .vlinks{display:flex;gap:18px;flex-wrap:wrap}
-.tdy{height:38px;padding:0 14px;margin-left:4px;border:1.5px solid var(--btn);border-radius:999px;background:var(--pa);color:var(--lk);font-size:15px;font-weight:700}
+.tdy{height:38px;padding:0 14px;margin-left:4px;border:1.5px solid var(--btn);border-radius:999px;background:var(--pa);color:var(--lk);font-size:15px;font-weight:700;white-space:nowrap;flex-shrink:0}
 .tdy:hover{background:var(--btn);color:#fff}
 .tdy.now{border-color:var(--fb);color:var(--mut)}
 .dbtn{border:0;background:none;font-size:clamp(17px,2.4vw,21px);font-weight:700;white-space:nowrap;padding:6px 10px;border-radius:8px;display:flex;align-items:center;gap:8px}
@@ -235,13 +235,17 @@ input.fi{min-height:50px}
     <section id="wW" hidden>
       <div class="ttl"><h1>週報を書く</h1><button class="lk plain" data-mode="v">メンバーの画面で見る</button></div>
       <p class="msg" id="wsum"></p>
-      <div class="row"><button class="ob" id="wgo" type="button">今週の日報から下書きする</button></div>
+      <div class="fl"><div class="lb"><label for="wm">今週のふりかえり</label></div>
+        <textarea class="fi memo" id="wm" placeholder="今週のことを話し言葉でOK。話し終えて止めると、気づき・来週のアクション・今週の経験値に書き分けます。"></textarea>
+        <div class="row"><button class="ob" id="wmic" type="button" hidden><span class="dot"></span><span class="ql">音声で話す</span></button><button class="ob" id="wgo" type="button">書き分ける</button></div>
+      </div>
       <p class="msg" id="wmsg"></p>
       <div class="fl"><div class="lb"><label for="a">今週の気づき</label><button class="lk plain" id="pickb" type="button">今週の日報から選ぶ</button></div>
         <textarea class="fi" id="a" rows="1"></textarea>
         <div class="pick" id="pick"></div>
       </div>
       <div class="fl"><div class="lb"><label for="c">来週どう変えるか</label></div><textarea class="fi" id="c" rows="1"></textarea></div>
+      <div class="fl"><div class="lb"><label for="b">今週の経験値</label><span class="src">ひとことつぶやき</span></div><textarea class="fi" id="b" rows="1" maxlength="80" placeholder="例）伝え方ひとつでチームの動きが変わるのを体感した週"></textarea></div>
       <div class="go"><button class="pb" id="wsend" type="button" disabled>週報を投稿する</button><span class="st" id="wst"></span></div>
     </section>
 
@@ -310,10 +314,10 @@ const hm=t=>new Date(t).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-dig
 const clean=s=>String(s).trim().replace(/^[・\-*●•]\s*/,'');
 const items=t=>(t||'').split('\n').map(clean).filter(Boolean);
 
-const DF=['k','j','y'],DA=['h','m','k','j','y'],SA=['h','k','j','y'],WF=['a','c'];
+const DF=['k','j','y'],DA=['h','m','k','j','y'],SA=['h','k','j','y'],WF=['a','c','b'];
 const strip=({m,qs,...x})=>x;
 let qMem={},memoDay=null;
-const DN={k:'気づき',j:'実施内容',y:'翌日の動き'},WN={a:'今週の気づき',c:'来週どう変えるか'};
+const DN={k:'気づき',j:'実施内容',y:'翌日の動き'},WN={a:'今週の気づき',c:'来週どう変えるか',b:'今週の経験値'};
 const LS='nippo-v1',LSW='nippo-w1';
 let tab='d',mode='h',homeM=null,moved=false,cur=ymd(new Date()),reports={},weeks={},feedD=[],feedW=[];
 let db=null,user=null,uid=null,mine=null,mineW=null,sD=null,sW=null,owner=false,sample=null,dict=null,names={};
@@ -509,9 +513,9 @@ async function sendWeek(){
   const w=mon(cur),v=wval();if(!wHas(v))return;
   $('wsend').disabled=true;$('wsend').textContent='投稿中…';
   const now=Date.now();
-  try{await sW.doc(uid+'_'+w).set({uid,week:w,a:v.a.trim(),b:'',c:v.c.trim(),sent:now});
+  try{await sW.doc(uid+'_'+w).set({uid,week:w,a:v.a.trim(),b:v.b.trim(),c:v.c.trim(),sent:now});
     weeks[w]={...weeks[w],sent:now,sentSig:wsig(v)};ls(LSW,weeks);if(mineW)mineW.doc(w).set({...weeks[w]}).catch(()=>{});
-    sheetPush('weekly',[now,w,ymd(new Date(now)),v.a.trim(),'',v.c.trim(),''],$('wmsg'));
+    sheetPush('weekly',[now,w,ymd(new Date(now)),v.a.trim(),v.b.trim(),v.c.trim(),''],$('wmsg'));
   }catch(e){$('wmsg').textContent='投稿できませんでした。投稿できるのはこのページの作成者だけの設定です。'}
   wStatus();
 }
@@ -626,26 +630,31 @@ function loadShift(d){
   }catch(e){$('hsrc').textContent='カレンダーを読めませんでした（手入力できます）'}
 }
 async function draftWeek(){
-  const days=weekDays();
-  if(!days.length){$('wmsg').textContent='この週の日報がまだありません。';return}
+  const talk=$('wm').value.trim(),days=weekDays();
+  if(!talk&&!days.length){$('wmsg').textContent='今週のことを話すか書いてから押してください。';return}
   const src=days.map(d=>{const r=reports[d];return `${md(d)}\n気づき: ${items(r.k).join(' / ')}\n実施内容: ${items(r.j).join(' / ')}\n翌日の動き: ${items(r.y).join(' / ')}`}).join('\n\n');
   if(!sample){
-    const ks=[...new Set(days.flatMap(d=>items(reports[d].k)))];
-    if(!$('a').value.trim())$('a').value=ks.join('\n');
-    $('wmsg').textContent='AIが使えないため、今週の気づきだけ日報から集めました。';growAll();saveWeek(true);return;
+    if(talk&&!$('a').value.trim())$('a').value=talk;
+    else{const ks=[...new Set(days.flatMap(d=>items(reports[d].k)))];if(!$('a').value.trim())$('a').value=ks.join('\n')}
+    $('wmsg').textContent='AIが使えないため、今週の気づきにだけ入れました。';growAll();saveWeek(true);return;
   }
-  busy($('wgo'),true,'下書き中…');
+  busy($('wgo'),true,'書き分けています…');
   try{
-    const r=await sample.json(`今週の日報から週報の下書きを作ってください。
-a=今週の気づき（一番大事な気づきを1〜2文）
-c=来週どう変えるか（今週の気づきや日報を踏まえた具体的な改善を1〜2文）
-各文は「。」で終える。日報にない事実は書かない。JSONのみ: {"a":"...","c":"..."}
-日報:
-${src}`,{modelTier:'default'});
-    for(const f of WF)if(typeof r?.[f]==='string'&&r[f].trim())$(f).value=r[f].trim();
-    $('wmsg').textContent='下書きしました。自分の言葉に直してから投稿してください。';
-  }catch(e){if(e?.code==='not_granted')sample=null;$('wmsg').textContent='下書きできませんでした。'}
-  busy($('wgo'),false,'今週の日報から下書きする');growAll();saveWeek(true);
+    const r=await sample.json(`あなたは本人に代わって週報を書く同僚です。本人が今週について話した内容（主な材料）と、今週の日報（補足）から、次の3つを書いてください。
+a=今週の気づき：本人の話から一番大事な気づきを1〜3文。何があって、何に気づいたかが分かるように。
+c=来週どう変えるか：来週とる具体的なアクションを、1行1つの箇条書きで2〜4個。各行は「・」で始め、体言止めか「〜する」で短く。誰に・何を・いつまでに、が話に出ていれば入れる。
+b=今週の経験値：今週の自分を振り返る、つぶやきのような一言（40文字以内・1文）。少し前向きで、本人の口調に寄せる。句点は付けない。
+本人の話と日報にない事実は書かない。話し言葉の言い回し（えー、なんか、等）は残さない。JSONのみ: {"a":"...","c":"...","b":"..."}
+本人の話:
+${talk||'（なし）'}
+今週の日報:
+${src||'（なし）'}`,{modelTier:'default'});
+    let n=0;for(const f of WF)if(typeof r?.[f]==='string'&&r[f].trim()){$(f).value=f==='b'?r[f].trim().replace(/[。.]+$/,''):r[f].trim();n++}
+    if(!n)throw new Error('empty');
+    if(talk){$('wm').value='';grow($('wm'))}
+    $('wmsg').textContent='書き分けました。直したいところは直してから投稿してください。'+(talk?'（話した内容は保存せずに消しました）':'');
+  }catch(e){if(e?.code==='not_granted')sample=null;$('wmsg').textContent='書き分けられませんでした。もう一度押してください。'}
+  busy($('wgo'),false,'書き分ける');growAll();saveWeek(true);
 }
 function togglePick(){
   const p=$('pick');if(p.classList.contains('show')){p.classList.remove('show');return}
@@ -687,15 +696,17 @@ $('dyes').addEventListener('click',()=>{clearTimeout(tD);const d=cur,was=reports
 window.addEventListener('resize',growAll);
 
 let base='',listening=false,micBtn=null;
-const micLabel=(b,on)=>{if(!b)return;b.classList.toggle('rec',on);const l=b.querySelector('#micl,.ql');if(l)l.textContent=on?'聞いています（押すと停止）':(b.id==='mic'?'音声入力':'話して答える')};
+const micLabel=(b,on)=>{if(!b)return;b.classList.toggle('rec',on);const l=b.querySelector('#micl,.ql');if(l)l.textContent=on?'聞いています（押すと停止）':(b.id==='mic'?'音声入力':b.id==='wmic'?'音声で話す':'話して答える')};
 function startMic(target,btn){
   if(!dict)return;
   if(listening){dict.stop().catch(()=>{});return}
   tgt=target;micBtn=btn;base=target.value;
-  dict.start().catch(e=>{if(e?.code==='not_granted')document.querySelectorAll('#mic,.qmic').forEach(b=>b.hidden=true);$('dmsg').textContent='マイクを使えませんでした。文字で入力してください。'});
+  dict.start().catch(e=>{if(e?.code==='not_granted')document.querySelectorAll('#mic,#wmic,.qmic').forEach(b=>b.hidden=true);$('dmsg').textContent='マイクを使えませんでした。文字で入力してください。'});
 }
 $('mic').addEventListener('click',()=>{const q=$('q0');if(q&&!$('qa').hidden)startMic(q,document.querySelector('.qmic')||$('mic'));else startMic($('m'),$('mic'))});
 $('qs').addEventListener('click',e=>{const b=e.target.closest('.qmic');if(b)startMic($('q0'),b)});
+$('wmic').addEventListener('click',()=>startMic($('wm'),$('wmic')));
+$('wm').addEventListener('input',e=>grow(e.target));
 
 reports=Object.fromEntries(Object.entries(ls(LS)).map(([k,v])=>[k,strip(v)]));ls(LS,reports);weeks=ls(LSW);render();
 
@@ -705,10 +716,11 @@ reports=Object.fromEntries(Object.entries(ls(LS)).map(([k,v])=>[k,strip(v)]));ls
   c.use('mcp').then(m=>{mcp=m||null;if(mcp&&mode==='w'&&tab==='d')loadShift(cur)}).catch(()=>{});
   c.use('dictation').then(d=>{
     if(!d)return;dict=d;$('mic').hidden=false;
-    document.querySelectorAll('.qmic').forEach(b=>b.hidden=false);
+    document.querySelectorAll('.qmic,#wmic').forEach(b=>b.hidden=false);
     d.onState(({state,reason})=>{const was=listening;listening=state==='listening';
-      if(was&&!listening&&state==='idle'&&tab==='d'&&mode==='w'){const t=tgt;setTimeout(()=>{if(t?.id==='q0'&&t.value.trim()&&!$('qa').hidden)writeDay(cur);else if(t?.id==='m'&&t.value.trim()&&!$('go').disabled&&$('qa').hidden)organize()},400)}
-      document.querySelectorAll('#mic,.qmic').forEach(b=>micLabel(b,false));if(listening)micLabel(micBtn,true)});
+      if(was&&!listening&&state==='idle'&&tab==='w'&&mode==='w'&&tgt?.id==='wm'){const t=tgt;setTimeout(()=>{if(t.value.trim())draftWeek()},400)}
+      else if(was&&!listening&&state==='idle'&&tab==='d'&&mode==='w'){const t=tgt;setTimeout(()=>{if(t?.id==='q0'&&t.value.trim()&&!$('qa').hidden)writeDay(cur);else if(t?.id==='m'&&t.value.trim()&&!$('go').disabled&&$('qa').hidden)organize()},400)}
+      document.querySelectorAll('#mic,#wmic,.qmic').forEach(b=>micLabel(b,false));if(listening)micLabel(micBtn,true)});
     d.onPartial(({text})=>{const t=tgt||$('m');t.value=(base?base.trimEnd()+'\n':'')+text;grow(t)});
     d.onFinal(({text})=>{const t=tgt||$('m');base=(base?base.trimEnd()+'\n':'')+text;t.value=base;grow(t);t.dispatchEvent(new Event('input',{bubbles:true}))});
   }).catch(()=>{});
